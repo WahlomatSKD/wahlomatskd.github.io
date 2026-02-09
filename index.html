@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Wahl-O-Mat Seukendorf/Hiltmannsdorf (Demo)</title>
+  <style>
+    :root {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --border: #e6e8ee;
+      --muted: #4a5568;
+      --text: #111111;
+
+      /* Parteifarben (anpassbar) */
+      --csu: #111111;   /* CSU: schwarz */
+      --spd: #e3000f;   /* SPD: rot */
+      --fw:  #f59e0b;   /* Freie Wähler: orange/amber */
+
+      --shadow: 0 1px 0 rgba(0,0,0,.03);
+      --radius: 14px;
+    }
+
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header { padding: 24px 16px; background: #111; color: #fff; }
+    header h1 { margin: 0 0 8px; font-size: 20px; }
+    header p { margin: 0; opacity: .85; font-size: 14px; line-height: 1.4; }
+
+    main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+    .split { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 980px) { .split { grid-template-columns: 1.35fr .65fr; } }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); }
+    .row { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button { border: 1px solid #d6dae5; background: #fff; border-radius: 10px; padding: 10px 12px; cursor: pointer; font-weight: 700; }
+    button.primary { background: #111; color: #fff; border-color: #111; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+
+    .muted { color: var(--muted); font-size: 13px; }
+    .small { font-size: 12px; }
+
+    .thesis { border-top: 1px dashed var(--border); padding-top: 12px; margin-top: 12px; }
+    .thesis:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+    .thesis h3 { margin: 0 0 10px; font-size: 15px; line-height: 1.35; }
+
+    .answers { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .answers label { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--border); padding: 8px 10px; border-radius: 10px; cursor: pointer; user-select: none; background: #fff; }
+    .answers input { transform: translateY(1px); }
+    .weight { margin-left: auto; display: inline-flex; gap: 10px; align-items: center; }
+
+    .note { border-left: 3px solid #111; padding: 8px 10px; background: #fafbfc; border-radius: 10px; }
+    .grid2 { display:grid; grid-template-columns: 1fr; gap:10px; }
+    @media (min-width: 980px) { .grid2 { grid-template-columns: 1fr 1fr; } }
+
+    .pill { display:inline-flex; gap:6px; align-items:center; padding:6px 10px; border-radius:999px; border:1px solid var(--border); background:#fafbfc; }
+    .pill strong { font-variant-numeric: tabular-nums; }
+
+    .progress { height: 10px; background: var(--border); border-radius: 999px; overflow: hidden; }
+    .progress > div { height: 100%; width: 0%; background: #111; transition: width .25s ease; }
+
+    details { border-top: 1px solid #eef0f5; padding-top: 10px; margin-top: 10px; }
+    details summary { cursor: pointer; font-weight: 800; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eef0f5; vertical-align: top; }
+    th { background: #fafbfc; }
+    code.k { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #f1f3f7; padding: 1px 6px; border-radius: 8px; }
+
+    /* --- Ergebnis-Design --- */
+    .results-header {
+      display:flex; gap:10px; align-items:flex-start; justify-content:space-between;
+      padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: #fafbfc;
+      margin: 0 0 12px;
+    }
+    .results-header .kpi { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .kpi .chip {
+      display:inline-flex; gap:8px; align-items:center;
+      border:1px solid var(--border); background:#fff; border-radius:999px;
+      padding: 6px 10px; font-size: 12px; color: var(--muted);
+      font-weight: 700;
+    }
+    .dot { width:10px; height:10px; border-radius:999px; display:inline-block; }
+
+    .result-card {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      background: #fff;
+      box-shadow: var(--shadow);
+    }
+    .result-card + .result-card { margin-top: 10px; }
+
+    .result-top {
+      display:flex; gap:12px; align-items:center; justify-content:space-between;
+      margin-bottom: 10px;
+    }
+    .party {
+      display:flex; gap:10px; align-items:center;
+      min-width: 0;
+    }
+    .party .swatch {
+      width: 12px; height: 12px; border-radius: 4px;
+      flex: 0 0 auto;
+    }
+    .party .name { font-weight: 900; letter-spacing: .2px; }
+    .party .sub { color: var(--muted); font-size: 12px; font-weight: 650; }
+
+    .pct {
+      font-variant-numeric: tabular-nums;
+      font-weight: 950;
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .bar-wrap {
+      height: 14px;
+      background: #eef0f5;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #e7eaf2;
+    }
+    .bar {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width .35s ease;
+    }
+
+    .bar-legend {
+      display:flex; justify-content:space-between; align-items:center;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+    }
+    .rank { display:flex; gap:8px; align-items:center; margin-top:10px; padding-top:10px; border-top:1px dashed #e9ecf4; }
+    .rank .tag { font-size:11px; font-weight:900; letter-spacing:.2px; padding:4px 8px; border-radius:999px; border:1px solid var(--border); background:#fafbfc; color:#111; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Wahl-O-Mat Seukendorf/Hiltmannsdorf (Demo)</h1>
+  <p>
+    Beantworte Thesen mit <strong>Zustimmen / Neutral / Ablehnen</strong>. Optional: <strong>doppelt gewichten</strong>.
+    Du kannst Thesen auch <strong>überspringen</strong> – und wählen, ob Überspringen <strong>nicht zählt</strong> oder als <strong>Neutral</strong> gewertet wird.
+  </p>
+</header>
+
+<main class="split">
+  <section class="card">
+    <div class="controls">
+      <button id="btnAllAgree" type="button">Alles: Zustimmen</button>
+      <button id="btnAllNeutral" type="button">Alles: Neutral</button>
+      <button id="btnAllDisagree" type="button">Alles: Ablehnen</button>
+      <button id="btnAllSkip" type="button">Alles: Überspringen</button>
+      <span class="muted" id="status"></span>
+    </div>
+
+    <div class="note" style="margin: 10px 0 12px;">
+      <div class="grid2">
+        <div>
+          <strong>Überspringen-Regel</strong><br/>
+          <span class="muted small">Wie sollen übersprungene Thesen behandelt werden?</span>
+        </div>
+        <div class="controls" style="justify-content:flex-end;">
+          <label class="pill" title="Übersprungene Thesen fließen nicht in Punkte/Maximalpunkte ein.">
+            <input type="radio" name="skipMode" value="exclude" checked />
+            <span>Überspringen zählt <strong>nicht</strong></span>
+          </label>
+          <label class="pill" title="Übersprungene Thesen werden so gewertet, als hättest du Neutral gewählt.">
+            <input type="radio" name="skipMode" value="neutral" />
+            <span>Überspringen = <strong>Neutral</strong></span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin: 10px 0 12px;">
+      <div class="progress" aria-label="Fortschritt">
+        <div id="progressBar"></div>
+      </div>
+      <div class="muted small" style="margin-top:6px;">
+        Hinweis: Gewichten verdoppelt die Punkte einer These.
+      </div>
+    </div>
+
+    <div id="thesisContainer" class="row"></div>
+
+    <div class="controls" style="margin-top: 14px;">
+      <button class="primary" id="btnCalc" type="button">Ergebnis berechnen</button>
+      <button id="btnReset" type="button">Zurücksetzen</button>
+    </div>
+  </section>
+
+  <aside class="card">
+    <h2 style="margin:0 0 8px; font-size: 16px;">Ergebnis</h2>
+    <p class="muted" style="margin:0 0 10px;">
+      Nach der Berechnung erscheinen hier Übereinstimmungen in % (mit Balkendiagrammen & Parteifarben).
+    </p>
+
+    <div id="results"></div>
+
+    <details id="detailsBox" style="display:none;">
+      <summary>Details pro These (inkl. Begründungen)</summary>
+      <div class="muted small" style="margin-top:6px;">
+        Legende: <code class="k">+1</code> = Zustimmung, <code class="k">0</code> = Neutral/unklar, <code class="k">-1</code> = Ablehnung
+      </div>
+      <div id="detailTableWrap"></div>
+    </details>
+
+    <details>
+      <summary>Methodik (kurz)</summary>
+      <div class="muted" style="margin-top:8px;">
+        <p style="margin:0 0 8px;">
+          Kodierung: Zustimmung <code class="k">+1</code>, Neutral <code class="k">0</code>, Ablehnung <code class="k">-1</code>.
+          Pro These wird die Distanz zwischen deiner Antwort und der Partei-Position berechnet (<code class="k">0..2</code>).
+        </p>
+        <p style="margin:0;">
+          Punkte je These: exakte Übereinstimmung = 1, Abstand 1 = 0.5, Abstand 2 = 0.
+          Doppelte Gewichtung verdoppelt Punkte/Maximalpunkte.
+          Überspringen-Regel wie oben gewählt.
+        </p>
+      </div>
+    </details>
+  </aside>
+</main>
+
+<script>
+(() => {
+  const PARTIES = [
+    { key: "CSU", label: "CSU", colorVar: "--csu" },
+    { key: "SPD", label: "SPD", colorVar: "--spd" },
+    { key: "FW",  label: "Freie Wähler", colorVar: "--fw" }
+  ];
+
+  const THESES = [
+    { id: 1, text: "Die Gemeindeverwaltung soll weitgehend digitalisiert werden, sodass Behördengänge online möglich sind.",
+      pos: { CSU:+1, SPD:+1, FW:+1 },
+      rationale: { CSU:"Digitales Amt: Online-Anträge/Anfragen, interne Prozesse vereinfachen und beschleunigen.",
+                  SPD:"Online-Rathaus/Digitalisierung als Ziel und bereits angestoßen (u. a. Kommunikation, Homepage).",
+                  FW:"Digitale Kommunikation über App/Website als wichtiges Instrument in der Gemeinde." } },
+    { id: 2, text: "Gemeinderatssitzungen sollen live im Internet übertragen werden.",
+      pos: { CSU:+1, SPD:0, FW:0 },
+      rationale: { CSU:"Livestreams öffentlicher Sitzungen und bessere Zugänglichkeit von Unterlagen zur Transparenz.",
+                  SPD:"Transparenz/Kommunikation betont, Livestream aber nicht explizit festgelegt.",
+                  FW:"Informationspolitik betont (u. a. Amtsblatt/App), Livestream nicht ausdrücklich genannt." } },
+    { id: 3, text: "Die Gemeinde soll ein Nahwärmenetz ohne fossile Verbrennung aufbauen.",
+      pos: { CSU:+1, SPD:+1, FW:+1 },
+      rationale: { CSU:"Nahwärmenetz ausdrücklich ohne Verbrennung (z. B. Großwärmepumpen/Abwärme/Solarthermie).",
+                  SPD:"Nahwärmenetz als Schlüsselthema; Machbarkeitsstudie und weitere Beschlüsse in Aussicht.",
+                  FW:"Klares Eintreten für Aufbau eines Nahwärmenetzes als nachhaltige, bezahlbare Lösung." } },
+    { id: 4, text: "Die Gemeinde soll sich finanziell am Nahwärmenetz beteiligen.",
+      pos: { CSU:0, SPD:0, FW:+1 },
+      rationale: { CSU:"Bekenntnis zum Netz, Finanzierungs-/Beteiligungsmodell nicht konkret festgelegt.",
+                  SPD:"Beteiligung als Option erwähnt, Entscheidung offen – wichtig ist Planungssicherheit.",
+                  FW:"Gemeinde soll sich aktiv beteiligen, um Preisstabilität, Mitsprache und Transparenz zu sichern." } },
+    { id: 5, text: "Kinderbetreuung soll für Familien wieder günstiger werden.",
+      pos: { CSU:+1, SPD:+1, FW:+1 },
+      rationale: { CSU:"Ziel: Betreuungskosten senken durch Abbau von Doppelstrukturen und effizientere Organisation.",
+                  SPD:"Mittagsbetreuung vorantreiben, Rechtsanspruch ab 2026 absichern; solide Finanzierung betont.",
+                  FW:"Entlastung von Familien durch moderne, funktionale Mittagsbetreuung als Schwerpunkt." } },
+    { id: 6, text: "Die Mittagsbetreuung soll in der Eichenstraße neu gebaut werden.",
+      pos: { CSU:0, SPD:+1, FW:+1 },
+      rationale: { CSU:"Bevorzugt Integration der Mittagsbetreuung in bestehende Gebäude (Kosten/Wege minimieren).",
+                  SPD:"Neubau in der Eichenstraße: Bauplatz gesichert, Planung läuft.",
+                  FW:"Neubau in der Eichenstraße: Synergien durch Nähe zum Kindergarten und gute Erreichbarkeit." } },
+    { id: 7, text: "Jugendliche sollen stärker an kommunalen Entscheidungen beteiligt werden.",
+      pos: { CSU:+1, SPD:+1, FW:+1 },
+      rationale: { CSU:"Jugendangebote ausbauen; Jugendliche als Mitgestalter, nicht nur Nutzer.",
+                  SPD:"Unterstützung von Jugendarbeit/Jugendparlament als Anliegen.",
+                  FW:"Jugendrat mit eigenem Budget, damit Projekte direkt umgesetzt werden können." } },
+    { id: 8, text: "Seniorinnen und Senioren sollen ein eigenes Beteiligungsgremium erhalten.",
+      pos: { CSU:0, SPD:0, FW:+1 },
+      rationale: { CSU:"Seniorenangebote/Mehrgenerationenideen, aber kein formales Senioren-Gremium gefordert.",
+                  SPD:"Seniorengerechter Wohnraum und weitere Aufgaben – kein Gremium explizit benannt.",
+                  FW:"Seniorenrat soll Interessen vertreten und Infos/Anliegen direkt an die Gemeinde weitergeben." } },
+    { id: 9, text: "Die Gemeinde soll bezahlbaren Wohnraum aktiv selbst schaffen.",
+      pos: { CSU:+1, SPD:+1, FW:+1 },
+      rationale: { CSU:"Bezahlbarer Wohnraum durch angepasste Zuschnitte, Nachverdichtung, Nutzung gemeindlicher Flächen.",
+                  SPD:"Bezahlbarer und seniorengerechter Wohnraum als zentrales Arbeitsfeld genannt.",
+                  FW:"Wohnraum schaffen; Gemeindehand sichern (z. B. Objekt Eichenstraße) zur langfristigen Steuerung." } },
+    { id: 10, text: "Neue Gewerbeflächen sollen nur dort entstehen, wo sie den Ort nicht zusätzlich belasten.",
+      pos: { CSU:+1, SPD:+1, FW:+1 },
+      rationale: { CSU:"Erweiterung mit (nahe) B8-Anbindung, zusätzlicher Schwerverkehr im Ort vermeiden.",
+                  SPD:"Ansiedlung von Gewerbe als Aufgabe, mit Blick auf praktikable Lösungen.",
+                  FW:"Neue Gewerbeflächen an verträglichen Standorten; Einbindung der Grundbesitzer." } },
+    { id: 11, text: "Tempo-30-Zonen sollen im Ort ausgeweitet werden.",
+      pos: { CSU:0, SPD:+1, FW:+1 },
+      rationale: { CSU:"Sicherheit/Überwachung Problemstellen betont, aber keine pauschale Tempo-30-Ausweitung festgelegt.",
+                  SPD:"Tempo-30 (z. B. Langenzenner Straße) als erreichte Maßnahme hervorgehoben.",
+                  FW:"Tempo 30 für Siegelsdorfer Straße; Verkehrssicherheit und Lärmminderung als Ziel." } },
+    { id: 12, text: "Die Gemeinde soll stärker in Grünflächen und Entsiegelung investieren.",
+      pos: { CSU:+1, SPD:0, FW:+1 },
+      rationale: { CSU:"Straßenbegleitgrün ausbauen und geeignete Flächen entsiegeln (Mikroklima/Entwässerung).",
+                  SPD:"Nachhaltigkeit/Energiewende betont, Grün/Entsiegelung nicht konkret ausgeführt.",
+                  FW:"Nachhaltigkeit/Umwelt stärker verankern (u. a. Umweltreferent) – ökologische Aspekte betont." } },
+    { id: 13, text: "Vereine sollen stärker finanziell und organisatorisch unterstützt werden.",
+      pos: { CSU:+1, SPD:+1, FW:+1 },
+      rationale: { CSU:"Unbürokratische Zusammenarbeit, Unterstützung bei Genehmigungen, Nutzung von Infrastruktur.",
+                  SPD:"Vereine/Kultur als Standortfaktor; Veranstaltungen und Gemeinschaft stärken.",
+                  FW:"Zuschüsse und Räumlichkeiten als wichtig; Vereine als Rückgrat der Gemeinschaft." } },
+    { id: 14, text: "Die Gemeinde soll ein eigenes Amtsblatt herausgeben.",
+      pos: { CSU:0, SPD:0, FW:+1 },
+      rationale: { CSU:"Starker Fokus auf digitales Bürgerinformationsangebot; Amtsblatt nicht genannt.",
+                  SPD:"Kommunikation über Präsenz/online Kanäle betont; Amtsblatt nicht genannt.",
+                  FW:"Monatliches Amtsblatt für alle Haushalte, zusätzlich Plattform für Vereine." } },
+    { id: 15, text: "Finanzielle Stabilität soll Vorrang vor neuen Prestigeprojekten haben.",
+      pos: { CSU:+1, SPD:+1, FW:0 },
+      rationale: { CSU:"Kosten senken, interne Umsetzung stärken, Effizienz und Planung mit Synergien.",
+                  SPD:"Schuldenabbau/solide Finanzen als Erfolg und Leitlinie dargestellt.",
+                  FW:"Solide Finanzen wichtig, aber Investitionen auch bei zeitweise höherer Pro-Kopf-Verschuldung möglich." } },
+    { id: 16, text: "Es soll einen Umweltreferenten / eine Umweltbeauftragte geben, die/der ökologische Aspekte in Entscheidungen systematisch einbringt.",
+      pos: { CSU:0, SPD:0, FW:+1 },
+      rationale: { CSU:"Nachhaltigkeit wird gefordert, aber keine neue Referentenstelle explizit benannt.",
+                  SPD:"Energiewende/CO2-Reduktion betont, Umweltreferent nicht erwähnt.",
+                  FW:"Umweltreferent als feste Rolle nach Vorbild anderer Beauftragtenpositionen gefordert." } },
+    { id: 17, text: "Es soll ein Hundeaktivspielplatz geschaffen werden, finanziert aus der Hundesteuer.",
+      pos: { CSU:0, SPD:0, FW:+1 },
+      rationale: { CSU:"Keine Position im Programmflyer genannt.",
+                  SPD:"Keine Position im Flyer genannt.",
+                  FW:"Hundeaktivspielplatz als Begegnungsort; Finanzierung über Hundesteuer vorgeschlagen." } },
+    { id: 18, text: "Der ÖPNV soll durch Bedarfsverkehr (On-Demand-Angebote) deutlich verbessert werden.",
+      pos: { CSU:0, SPD:+1, FW:0 },
+      rationale: { CSU:"Verkehrskonzept/Radnetz im Fokus; Bedarfsverkehr nicht explizit genannt.",
+                  SPD:"Optimierung des ÖPNV durch Bedarfsverkehr als konkretes Ziel genannt.",
+                  FW:"Mobilitätsthemen vorhanden, Bedarfsverkehr nicht konkret ausgeführt." } },
+    { id: 19, text: "Radwege sollen als zusammenhängendes Netz ausgebaut werden (nicht nur punktuelle Einzelmaßnahmen).",
+      pos: { CSU:+1, SPD:+1, FW:0 },
+      rationale: { CSU:"Radwege als Netz denken; Einbindung in überregionale Programme und Förderung.",
+                  SPD:"Radwegeverbindung als Thema; Ausbau grundsätzlich positiv.",
+                  FW:"Radverkehr nicht zentral im Flyer ausgearbeitet (daher neutral)." } },
+    { id: 20, text: "Bekannte Verkehrsschwerpunkte sollen konsequent kontrolliert und überwacht werden, um Sicherheit zu erhöhen.",
+      pos: { CSU:+1, SPD:0, FW:0 },
+      rationale: { CSU:"Verkehr im Ort gezielt überwachen; Problemstellen konsequent kontrollieren.",
+                  SPD:"Verkehrsthemen erwähnt; Kontrollen nicht explizit.",
+                  FW:"Tempo-30-Forderungen; Kontrollen nicht explizit." } },
+    { id: 21, text: "Die Fürther Straße soll prioritär saniert sowie verkehrsberuhigt, begrünt und attraktiver gestaltet werden.",
+      pos: { CSU:0, SPD:0, FW:+1 },
+      rationale: { CSU:"Straßen/Wege erhalten und koordiniert sanieren; Fürther Straße nicht als Priorität benannt.",
+                  SPD:"Infrastrukturprojekte genannt; Fürther Straße als Priorität/Begrünung nicht konkret.",
+                  FW:"Fürther Straße soll baldmöglichst verkehrsberuhigt, begrünt und attraktiv saniert werden." } },
+    { id: 22, text: "Wo möglich, sollen kommunale Projekte durch die eigene Verwaltung umgesetzt werden, statt externe Stellen zu beauftragen.",
+      pos: { CSU:+1, SPD:0, FW:0 },
+      rationale: { CSU:"Projekte möglichst intern umsetzen, externe Vergaben auf notwendiges Maß begrenzen.",
+                  SPD:"Keine klare Aussage zur Intern-vs-Extern-Vergabe.",
+                  FW:"Keine explizite Position im Flyer." } },
+    { id: 23, text: "Bei öffentlichen Aufträgen sollen regionale Firmen stärker berücksichtigt werden.",
+      pos: { CSU:+1, SPD:0, FW:0 },
+      rationale: { CSU:"Stärkere Berücksichtigung regionaler Firmen bei Vergaben ausdrücklich genannt.",
+                  SPD:"Keine klare Position im Flyer.",
+                  FW:"Keine klare Position im Flyer." } },
+    { id: 24, text: "Der Bolzplatz in Hiltmannsdorf soll instandgesetzt und (wenn möglich) um Bikepark/Skateanlage erweitert werden.",
+      pos: { CSU:+1, SPD:0, FW:0 },
+      rationale: { CSU:"Bolzplatz erhalten/instandsetzen; Erweiterung um Bikepark/Skateanlage prüfen.",
+                  SPD:"Jugendarbeit allgemein erwähnt; konkrete Bolzplatz-/Skateanlage nicht genannt.",
+                  FW:"Spielplätze/Jugendrat genannt; Bolzplatz/Bikepark nicht konkret." } },
+    { id: 25, text: "Die Gemeinde soll einen zentralen digitalen Informationskanal (Gemeinde-App/Website/Veranstaltungskalender) als Standard etablieren.",
+      pos: { CSU:+1, SPD:+1, FW:+1 },
+      rationale: { CSU:"Online-Auftritt/Bürgerinfos ausbauen; Informationen aktuell, vollständig, leicht auffindbar.",
+                  SPD:"Veranstaltungskalender online, Kommunikation und Homepage neu gestaltet.",
+                  FW:"App/Website/Information für alle; digitale Kommunikation als Baustein." } }
+  ];
+
+  const state = {
+    answers: Object.fromEntries(THESES.map(t => [t.id, null])),
+    weights: Object.fromEntries(THESES.map(t => [t.id, 1])),
+    skipMode: "exclude"
+  };
+
+  const thesisContainer = document.getElementById("thesisContainer");
+  const statusEl = document.getElementById("status");
+  const progressBar = document.getElementById("progressBar");
+  const resultsEl = document.getElementById("results");
+  const detailsBox = document.getElementById("detailsBox");
+  const detailTableWrap = document.getElementById("detailTableWrap");
+
+  const escapeHtml = (s) =>
+    String(s)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#039;");
+
+  const getSkipMode = () => document.querySelector("input[name='skipMode']:checked")?.value ?? "exclude";
+
+  const getPartyColor = (partyKey) => {
+    const party = PARTIES.find(p => p.key === partyKey);
+    const varName = party?.colorVar || "--csu";
+    return getComputedStyle(document.documentElement).getPropertyValue(varName).trim() || "#111";
+  };
+
+  document.querySelectorAll("input[name='skipMode']").forEach(r => {
+    r.addEventListener("change", () => {
+      state.skipMode = getSkipMode();
+      updateStatus();
+    });
+  });
+
+  function renderTheses() {
+    thesisContainer.innerHTML = "";
+
+    for (const t of THESES) {
+      const tId = t.id;
+
+      const wrap = document.createElement("div");
+      wrap.className = "thesis";
+
+      const h = document.createElement("h3");
+      h.textContent = `These ${tId}: ${t.text}`;
+      wrap.appendChild(h);
+
+      const answers = document.createElement("div");
+      answers.className = "answers";
+
+      const options = [
+        { value: +1, label: "Zustimmen" },
+        { value:  0, label: "Neutral" },
+        { value: -1, label: "Ablehnen" },
+        { value: "skip", label: "Überspringen" }
+      ];
+
+      for (const opt of options) {
+        const lab = document.createElement("label");
+        const input = document.createElement("input");
+        input.type = "radio";
+        input.name = `t_${tId}`;
+        input.value = String(opt.value);
+
+        if (opt.value === "skip" && state.answers[tId] === null) input.checked = true;
+        if (opt.value !== "skip" && state.answers[tId] === opt.value) input.checked = true;
+
+        input.addEventListener("change", () => {
+          state.answers[tId] = (opt.value === "skip") ? null : opt.value;
+          updateStatus();
+        });
+
+        lab.appendChild(input);
+        const span = document.createElement("span");
+        span.textContent = opt.label;
+        lab.appendChild(span);
+        answers.appendChild(lab);
+      }
+
+      const weightWrap = document.createElement("div");
+      weightWrap.className = "weight";
+
+      const wLab = document.createElement("label");
+      wLab.className = "pill";
+      const wInput = document.createElement("input");
+      wInput.type = "checkbox";
+      wInput.checked = state.weights[tId] === 2;
+
+      wInput.addEventListener("change", () => {
+        state.weights[tId] = wInput.checked ? 2 : 1;
+      });
+
+      wLab.appendChild(wInput);
+      const wSpan = document.createElement("span");
+      wSpan.textContent = "doppelt gewichten";
+      wLab.appendChild(wSpan);
+
+      weightWrap.appendChild(wLab);
+      answers.appendChild(weightWrap);
+
+      wrap.appendChild(answers);
+      thesisContainer.appendChild(wrap);
+    }
+
+    updateStatus();
+  }
+
+  function updateStatus() {
+    state.skipMode = getSkipMode();
+
+    const total = THESES.length;
+    const explicitAnswered = THESES.filter(t => state.answers[t.id] !== null).length;
+    const skipped = total - explicitAnswered;
+
+    statusEl.textContent =
+      `${explicitAnswered}/${total} beantwortet` +
+      (skipped > 0 ? ` · ${skipped} übersprungen (${state.skipMode === "exclude" ? "zählt nicht" : "als Neutral"})` : "");
+
+    const pct = total === 0 ? 0 : Math.round((explicitAnswered / total) * 100);
+    progressBar.style.width = `${pct}%`;
+  }
+
+  function calculate() {
+    state.skipMode = getSkipMode();
+
+    const used = [];
+    for (const t of THESES) {
+      const a = state.answers[t.id];
+      if (a === null) {
+        if (state.skipMode === "neutral") used.push({ t, user: 0, skipped: true });
+      } else {
+        used.push({ t, user: a, skipped: false });
+      }
+    }
+
+    if (used.length === 0) {
+      resultsEl.innerHTML = "<p class='muted'>Bitte mindestens eine These bewerten (oder Skip-Modus auf „Überspringen = Neutral“ stellen).</p>";
+      detailsBox.style.display = "none";
+      return;
+    }
+
+    const scores = Object.fromEntries(PARTIES.map(p => [p.key, { points: 0, max: 0 }]));
+    const detailRows = [];
+
+    for (const entry of used) {
+      const t = entry.t;
+      const u = entry.user;
+      const w = state.weights[t.id];
+
+      for (const p of PARTIES) {
+        const partyPos = t.pos[p.key];
+        const d = Math.abs(u - partyPos);
+        const thesisScore = (2 - d) / 2; // 1, 0.5, 0
+        scores[p.key].points += thesisScore * w;
+        scores[p.key].max += 1 * w;
+      }
+
+      detailRows.push({
+        id: t.id,
+        text: t.text,
+        user: u,
+        weight: w,
+        skipped: entry.skipped,
+        CSU: t.pos.CSU,
+        SPD: t.pos.SPD,
+        FW: t.pos.FW,
+        rationale: t.rationale
+      });
+    }
+
+    const resultList = PARTIES
+      .map(p => {
+        const s = scores[p.key];
+        const pct = Math.round((s.points / s.max) * 100);
+        return { key: p.key, label: p.label, pct, points: s.points, max: s.max };
+      })
+      .sort((a,b) => b.pct - a.pct);
+
+    renderResults(resultList, used.length);
+    renderDetails(detailRows);
+  }
+
+  function renderResults(resultList, usedCount) {
+    resultsEl.innerHTML = "";
+
+    const top1 = resultList[0];
+    const skipText = state.skipMode === "exclude" ? "Überspringen zählt nicht" : "Überspringen = Neutral";
+
+    const header = document.createElement("div");
+    header.className = "results-header";
+    header.innerHTML = `
+      <div>
+        <div style="font-weight:950; font-size:14px; margin-bottom:4px;">Zusammenfassung</div>
+        <div class="muted small">Berechnet aus <strong>${usedCount}</strong> von <strong>${THESES.length}</strong> Thesen · ${escapeHtml(skipText)}</div>
+      </div>
+      <div class="kpi">
+        <span class="chip"><span class="dot" style="background:${getPartyColor(top1.key)}"></span> Top-Match: <strong>${escapeHtml(top1.label)}</strong> (${top1.pct}%)</span>
+        <span class="chip">Gewichtete Thesen: <strong>${Object.values(state.weights).filter(x => x === 2).length}</strong></span>
+      </div>
+    `;
+    resultsEl.appendChild(header);
+
+    for (let idx=0; idx<resultList.length; idx++) {
+      const r = resultList[idx];
+      const color = getPartyColor(r.key);
+
+      const card = document.createElement("div");
+      card.className = "result-card";
+      card.innerHTML = `
+        <div class="result-top">
+          <div class="party">
+            <span class="swatch" style="background:${color}"></span>
+            <div style="min-width:0">
+              <div class="name">${escapeHtml(r.label)}</div>
+              <div class="sub">${r.points.toFixed(2)} / ${r.max.toFixed(2)} Punkte</div>
+            </div>
+          </div>
+          <div class="pct" style="color:${color}">${r.pct}%</div>
+        </div>
+
+        <div class="bar-wrap" aria-label="Übereinstimmung Balken">
+          <div class="bar" data-bar="${r.key}" style="background:${color}; width:${r.pct}%"></div>
+        </div>
+
+        <div class="bar-legend">
+          <span>0%</span>
+          <span style="display:flex; gap:8px; align-items:center;">
+            ${idx === 0 ? `<span class="tag" style="border-color:${color}; color:${color}; background:rgba(0,0,0,0.02)">Beste Übereinstimmung</span>` : ``}
+          </span>
+          <span>100%</span>
+        </div>
+      `;
+      resultsEl.appendChild(card);
+    }
+
+    requestAnimationFrame(() => {
+      for (const r of resultList) {
+        const el = resultsEl.querySelector(`.bar[data-bar="${r.key}"]`);
+        if (el) {
+          el.style.width = "0%";
+          requestAnimationFrame(() => { el.style.width = r.pct + "%"; });
+        }
+      }
+    });
+
+    detailsBox.style.display = "block";
+    detailsBox.open = true;
+  }
+
+  function renderDetails(rows) {
+    const mapLabel = (v) => v === +1 ? "+1" : (v === 0 ? "0" : "-1");
+    const userLabel = (v) => v === +1 ? "Zustimmen (+1)" : (v === 0 ? "Neutral (0)" : "Ablehnen (-1)");
+
+    let html = "<table><thead><tr>" +
+      "<th>#</th><th>These</th><th>Deine Antwort</th><th>Gewicht</th>" +
+      "<th>CSU</th><th>SPD</th><th>FW</th><th>Begründungen (kurz)</th>" +
+      "</tr></thead><tbody>";
+
+    for (const r of rows) {
+      const ans = r.skipped ? `${userLabel(r.user)} (übersprungen)` : userLabel(r.user);
+
+      html += "<tr>";
+      html += `<td>${r.id}</td>`;
+      html += `<td>${escapeHtml(r.text)}</td>`;
+      html += `<td>${escapeHtml(ans)}</td>`;
+      html += `<td>${r.weight}x</td>`;
+      html += `<td>${mapLabel(r.CSU)}</td>`;
+      html += `<td>${mapLabel(r.SPD)}</td>`;
+      html += `<td>${mapLabel(r.FW)}</td>`;
+
+      const reasons =
+        `<div class="small"><strong>CSU:</strong> ${escapeHtml(r.rationale?.CSU ?? "—")}</div>` +
+        `<div class="small" style="margin-top:6px;"><strong>SPD:</strong> ${escapeHtml(r.rationale?.SPD ?? "—")}</div>` +
+        `<div class="small" style="margin-top:6px;"><strong>FW:</strong> ${escapeHtml(r.rationale?.FW ?? "—")}</div>`;
+      html += `<td>${reasons}</td>`;
+      html += "</tr>";
+    }
+
+    html += "</tbody></table>";
+    detailTableWrap.innerHTML = html;
+  }
+
+  function setAll(val) {
+    for (const t of THESES) state.answers[t.id] = val;
+    renderTheses();
+  }
+
+  document.getElementById("btnCalc").addEventListener("click", calculate);
+  document.getElementById("btnReset").addEventListener("click", () => {
+    for (const t of THESES) { state.answers[t.id] = null; state.weights[t.id] = 1; }
+    state.skipMode = "exclude";
+    document.querySelector("input[name='skipMode'][value='exclude']").checked = true;
+    resultsEl.innerHTML = "<p class='muted'>Zurückgesetzt. Beantworte Thesen und berechne erneut.</p>";
+    detailsBox.style.display = "none";
+    renderTheses();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  document.getElementById("btnAllAgree").addEventListener("click", () => setAll(+1));
+  document.getElementById("btnAllNeutral").addEventListener("click", () => setAll(0));
+  document.getElementById("btnAllDisagree").addEventListener("click", () => setAll(-1));
+  document.getElementById("btnAllSkip").addEventListener("click", () => setAll(null));
+
+  renderTheses();
+})();
+</script>
+</body>
+</html>
